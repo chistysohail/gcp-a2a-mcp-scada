@@ -28,6 +28,32 @@ flowchart LR
 | `get_plc_diagnostics` | Retrieves PLC/RTU fault codes (`E-BRG-04`, `E-DISCH-HI`, `W-COMM-LAT`), scan cycle timing, and engineering notes. |
 | `acknowledge_alarm` | Safely acknowledges an alarm with an operator ID and note without modifying PLC actuator setpoints. |
 
+## How It Works (The Airport Analogy)
+
+Think of this 3-tier SCADA diagnostics stack like an airport handling an in-flight maintenance alert—each layer has a clear job and communicates over a standard protocol:
+
+1. **Coordinator Agent (`Port 8000`) → Air Traffic Control (ATC)**
+   - The plant operator talks directly to the Coordinator Agent, just as a pilot calls the control tower.
+   - Like ATC, the Coordinator does not climb into the engine bay with a wrench. Instead, it triages the incoming request ("Check active SCADA alarms and diagnose `PUMP-01`") and hands off specialized technical investigation to the right downstream team over the **A2A protocol**.
+2. **Diagnostics A2A Agent (`Port 8001`) → Ground Maintenance Dispatch & the Airport Radio Directory (`/.well-known/agent-card.json`)**
+   - Before ATC can route a work request, it checks the **Airport Radio Directory**—the A2A Agent Card published at `/.well-known/agent-card.json`. That directory lists who is on duty (`scada_diagnostics_agent`), which radio frequency/endpoint to reach them on, and exactly what diagnostic skills they support.
+   - Once dispatched, Ground Maintenance (the Diagnostics Agent) coordinates the technical inspection by choosing which sensor checks and fault diagnostics to run and turning raw readings into an actionable maintenance brief and LOTO-safe work order.
+3. **.NET 10 MCP Server (`Port 5080`) → Aircraft Engine Sensors & Telemetry Bus (`/mcp`)**
+   - Ground Maintenance plugs its diagnostic tablet into the standardized **Telemetry Bus**—the **Model Context Protocol (MCP)** Streamable HTTP endpoint at `/mcp`.
+   - Just as an aircraft telemetry bus streams structured sensor readings from engines and avionics, the containerized .NET 10 MCP server queries the plant's SCADA/PLC layer and reports live vibration (`9.4 mm/s`) and temperature (`84.6 °C`) telemetry, active ISA-18.2 alarms, and PLC fault codes (`E-BRG-04`) for `PUMP-01`, while keeping actuation controls safely read-only.
+
+## Testing & Infrastructure Cost Breakdown
+
+All development, automated `pytest` verification, and live end-to-end A2A + MCP testing were executed with **$0.00 in newly provisioned cloud spend**:
+
+| Component | Runtime / Hosting | Provisioned Cloud Spend | Notes |
+| --- | --- | --- | --- |
+| **.NET 10 SCADA MCP Server** | Local Docker container (`docker compose`, port `5080`) | **$0.00** | Multi-stage local container build; no Artifact Registry or Cloud Run service deployed. |
+| **Coordinator & Diagnostics ADK A2A Agents** | Local Python processes (`uvicorn` / ADK on ports `8000` & `8001`) | **$0.00** | Executed inside the local Python virtual environment (`~/venv`). |
+| **LLM Inference (`gemini-3.5-flash-lite`)** | Google AI Studio Gemini API (free tier) | **$0.00** | Uses a free-tier Google AI Studio API key (`GOOGLE_API_KEY`) loaded from gitignored `.env`. |
+| **Additional GCP Services** | None provisioned (no Cloud Run, Cloud SQL, GKE, or NAT Gateway) | **$0.00** | Zero extra GCP infrastructure created for testing; runs only on the existing trial dev VM runtime configured with a 15-minute idle auto-shutdown policy. |
+| **Total Provisioned Cloud Spend** | — | **$0.00** | Clean teardown via `docker compose down --rmi local --remove-orphans`. |
+
 ## Repository Layout
 
 ```text
