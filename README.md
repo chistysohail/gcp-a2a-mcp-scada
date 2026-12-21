@@ -29,19 +29,19 @@ flowchart LR
 | `get_plc_diagnostics` | Retrieves PLC/RTU fault codes (`E-BRG-04`, `E-DISCH-HI`, `W-COMM-LAT`), scan cycle timing, and engineering notes. |
 | `acknowledge_alarm` | Safely acknowledges an alarm with an operator ID and note without modifying PLC actuator setpoints. |
 
-## How It Works (The Airport Analogy)
+## How It Works (The Soccer Analogy)
 
-Think of this 3-tier SCADA diagnostics stack like an airport handling an in-flight maintenance alert—each layer has a clear job and communicates over a standard protocol:
+Think of this 3-tier SCADA diagnostics stack like a championship soccer match responding to a mid-game player fitness alert—each role has a clear job and communicates over a standard protocol:
 
-1. **Coordinator Agent (`Port 8000`) → Air Traffic Control (ATC)**
-   - The plant operator talks directly to the Coordinator Agent, just as a pilot calls the control tower.
-   - Like ATC, the Coordinator does not climb into the engine bay with a wrench. Instead, it triages the incoming request ("Check active SCADA alarms and diagnose `PUMP-01`") and hands off specialized technical investigation to the right downstream team over the **A2A protocol**.
-2. **Diagnostics A2A Agent (`Port 8001`) → Ground Maintenance Dispatch & the Airport Radio Directory (`/.well-known/agent-card.json`)**
-   - Before ATC can route a work request, it checks the **Airport Radio Directory**—the A2A Agent Card published at `/.well-known/agent-card.json`. That directory lists who is on duty (`scada_diagnostics_agent`), which radio frequency/endpoint to reach them on, and exactly what diagnostic skills they support.
-   - Once dispatched, Ground Maintenance (the Diagnostics Agent) coordinates the technical inspection by choosing which sensor checks and fault diagnostics to run and turning raw readings into an actionable maintenance brief and LOTO-safe work order.
-3. **.NET 10 MCP Server (`Port 5080`) → Aircraft Engine Sensors & Telemetry Bus (`/mcp`)**
-   - Ground Maintenance plugs its diagnostic tablet into the standardized **Telemetry Bus**—the **Model Context Protocol (MCP)** Streamable HTTP endpoint at `/mcp`.
-   - Just as an aircraft telemetry bus streams structured sensor readings from engines and avionics, the containerized .NET 10 MCP server queries the plant's SCADA/PLC layer and reports live vibration (`9.4 mm/s`) and temperature (`84.6 °C`) telemetry, active ISA-18.2 alarms, and PLC fault codes (`E-BRG-04`) for `PUMP-01`, while keeping actuation controls safely read-only.
+1. **Coordinator Agent (`Port 8000`) → Head Coach / Playmaker**
+   - The plant operator talks directly to the Coordinator Agent, just as a club director checks in with the Head Coach on the touchline.
+   - Like a Head Coach reading the whole pitch from the touchline, the Coordinator does not sprint onto the field alone to run diagnostics. Instead, it triages the incoming request ("Check active SCADA alarms and diagnose `PUMP-01`") and passes the play to the right specialist over **A2A JSON-RPC**.
+2. **Diagnostics A2A Agent (`Port 8001`) → Team Physio & Tactical Analyst + Matchday Scouting Directory (`/.well-known/agent-card.json`)**
+   - Before the Coach makes the pass, it checks the **Matchday Scouting Directory**—the A2A Agent Card published at `/.well-known/agent-card.json`—so it knows the specialist's identity (`scada_diagnostics_agent`), endpoint, and advertised diagnostic skills.
+   - Once called into the play, the Team Physio & Tactical Analyst plugs into MCP to correlate live `9.4 mm/s` vibration and `84.6 °C` bearing temperature readings with active alarms, isolates PLC fault `E-BRG-04`, and prepares a **LOTO-safe Maintenance Work Order**.
+3. **.NET 10 MCP Server (`Port 5080`) → Live Match Telemetry & GPS Vest Sensors (`/mcp`)**
+   - The analyst connects over the standardized **Model Context Protocol (MCP)** Streamable HTTP endpoint at `/mcp`.
+   - Just as live match telemetry and GPS vest sensors stream real-time heart rate, sprint load, and fatigue metrics from the pitch to the bench, the containerized .NET 10 MCP server streams real-time PLC/SCADA sensor readings, active ISA-18.2 alarms, and fault diagnostics while keeping actuation controls safely read-only.
 
 ## Testing & Infrastructure Cost Breakdown
 
