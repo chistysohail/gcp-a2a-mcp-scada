@@ -54,6 +54,85 @@ All development, automated `pytest` verification, and live end-to-end A2A + MCP 
 | **Additional GCP Services** | None provisioned (no Cloud Run, Cloud SQL, GKE, or NAT Gateway) | **$0.00** | Zero extra GCP infrastructure created for testing; runs only on the existing trial dev VM runtime configured with a 15-minute idle auto-shutdown policy. |
 | **Total Provisioned Cloud Spend** | — | **$0.00** | Clean teardown via `docker compose down --rmi local --remove-orphans`. |
 
+## Architectural Comparison: Agentic (A2A + MCP) vs. Traditional Non-AI REST
+
+While a traditional REST microservice stack can expose the same underlying SCADA registers, the way services are discovered, orchestrated, and reasoned over differs fundamentally:
+
+| Dimension | Agentic Stack (A2A + MCP — This Repo) | Traditional Non-AI REST Stack |
+| --- | --- | --- |
+| **Service & Capability Discovery** | **Dynamic A2A Agent Card (`/.well-known/agent-card.json`)**: `coordinator-agent` discovers the remote specialist's identity, transport (`JSONRPC`), and advertised diagnostic skills at runtime via `RemoteA2aAgent`. | **Hardcoded REST URLs**: Callers hardcode base URLs, route templates (`/api/telemetry/{assetId}`), HTTP verbs, and DTO schemas in configuration or generated SDKs. |
+| **Diagnostic Logic & Orchestration** | **LLM Reasoning (`gemini-3.5-flash-lite`)**: The agent interprets free-form operator intent, decides which tools to call and in what order, cross-correlates alarms (`ALM-1042`) with telemetry (`9.4 mm/s`, `84.6 °C`) and PLC faults (`E-BRG-04`), and synthesizes a LOTO-safe maintenance brief. | **Static `if/else` & Fault Lookup Tables**: Deterministic rules map fixed thresholds or known fault codes (`E-BRG-04` -> canned string) to static JSON responses; unexpected or multi-asset queries require new code paths. |
+| **Tool & Data Invocation** | **MCP Streamable HTTP (`POST /mcp`)**: `diagnostics-agent` dynamically introspects available `[McpServerTool]` schemas (`tools/list`) via `McpToolset` and invokes tools (`get_active_alarms`, `get_telemetry`, `get_plc_diagnostics`) with structured arguments. | **Tightly Coupled REST Endpoints**: Each new query or capability requires defining a new route, controller/handler, client method, and coordinated deployment across both producer and consumer. |
+| **Extensibility & Maintenance** | Adding a new `[McpServerTool]` on the .NET 10 server or a new A2A specialist automatically makes it discoverable without rewriting orchestrator routing logic. | Adding a new diagnostic check or downstream subsystem requires updating hardcoded URLs, request pipelines, and conditional branches in the orchestrator. |
+| **Trade-offs (When to Use Which)** | Best for open-ended triage, cross-system incident correlation, and natural-language operator copilots; carries LLM latency/token cost and requires guardrails (read-only actuation, human-in-the-loop acknowledgements). | Best for ultra-low-latency, deterministic PLC polling, hard real-time interlocks, and fixed dashboard CRUD APIs where non-deterministic reasoning is undesirable. |
+
+### Traditional Non-AI REST Equivalent (Contrast Snippets)
+
+In a conventional non-AI architecture, the .NET backend exposes fixed REST routes with a static fault lookup table, and the Python orchestrator hardcodes every downstream URL and conditional branch:
+
+#### 1. C# Minimal API (Static REST Endpoints + Fault Lookup Table)
+
+```csharp
+var app = WebApplication.CreateBuilder(args).Build();
+
+var faultLookup = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+{
+    ["E-BRG-04"]   = "Inspect drive-end bearing lubrication and shaft alignment (ISO 10816 Zone C).",
+    ["E-DISCH-HI"] = "Check compressor discharge relief valve and intercooler fouling.",
+    ["W-COMM-LAT"] = "Verify RTU DNP3 polling interval and fiber link attenuation."
+};
+
+app.MapGet("/api/telemetry/{assetId}", (string assetId, ScadaStateStore store) =>
+    store.TryGetAsset(assetId, out var asset) ? Results.Ok(asset) : Results.NotFound());
+
+app.MapGet("/api/diagnostics/{faultCode}", (string faultCode) =>
+    faultLookup.TryGetValue(faultCode, out var action)
+        ? Results.Ok(new { faultCode, recommendedAction = action })
+        : Results.Ok(new { faultCode, recommendedAction = "Unknown fault code — escalate manually." }));
+
+app.Run();
+```
+
+#### 2. Python FastAPI (Hardcoded REST URLs + Static `if/else` Triage)
+
+```python
+import httpx
+from fastapi import FastAPI, HTTPException
+
+app = FastAPI()
+SCADA_BASE_URL = "http://localhost:5080"  # Hardcoded service URL & route contract
+
+@app.get("/triage/{asset_id}")
+async def triage_asset(asset_id: str):
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        tel_resp = await client.get(f"{SCADA_BASE_URL}/api/telemetry/{asset_id}")
+        if tel_resp.status_code != 200:
+            raise HTTPException(status_code=404, detail=f"Asset {asset_id} not found")
+        telemetry = tel_resp.json()
+
+        diag_resp = await client.get(f"{SCADA_BASE_URL}/api/diagnostics/{telemetry['faultCode']}")
+        fault_guidance = diag_resp.json()["recommendedAction"]
+
+    # Static if/else severity classification — cannot reason across novel symptoms or operator context
+    if telemetry["vibrationMmS"] > 7.1 and telemetry["temperatureC"] > 80.0:
+        priority = "HIGH"
+    elif telemetry["vibrationMmS"] > 4.5:
+        priority = "WARNING"
+    else:
+        priority = "NORMAL"
+
+    return {
+        "assetId": asset_id,
+        "priority": priority,
+        "faultCode": telemetry["faultCode"],
+        "recommendedAction": fault_guidance,
+    }
+```
+
+### Why the Agentic Pattern Matters Here
+
+Instead of maintaining brittle URL maps and `if/else` decision trees across every plant subsystem, this repository separates **capability advertisement** (A2A Agent Cards + MCP tool schemas) from **diagnostic reasoning** (ADK `LlmAgent`): the operator asks *"Check active SCADA alarms and diagnose PUMP-01"*, the Coordinator dynamically delegates via `/.well-known/agent-card.json`, and the Diagnostics Agent chooses and sequences the right `/mcp` tool calls at runtime while keeping deterministic safety boundaries enforced inside the .NET 10 MCP server.
+
 ## Repository Layout
 
 ```text
