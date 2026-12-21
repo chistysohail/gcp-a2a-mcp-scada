@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Sun, 20 Dec 2026 23:34:03 GMT
+Server: Kestrel
+Transfer-Encoding: chunked
+
+{"status":"healthy","service":"ScadaMcpServer","protocol":"MCP Streamable HTTP","mcpEndpoint":"/mcp","assetCount":4,"activeAlarmCount":3,"timestampUtc":"2026-12-20T23:34:04.5800425+00:00"}

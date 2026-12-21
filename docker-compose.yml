@@ -1,0 +1,12 @@
+services:
+  scada-mcp-server:
+    build:
+      context: ./dotnet-mcp-server
+      dockerfile: Dockerfile
+    container_name: scada-mcp-server
+    ports:
+      - "5080:5080"
+    environment:
+      - ASPNETCORE_URLS=http://+:5080
+      - ASPNETCORE_ENVIRONMENT=Production
+    restart: unless-stopped

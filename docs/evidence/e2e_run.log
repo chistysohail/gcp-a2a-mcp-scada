@@ -1,0 +1,296 @@
+=== 1. .NET 10 SCADA MCP Server Health Check ===
+{
+  "status": "healthy",
+  "service": "ScadaMcpServer",
+  "protocol": "MCP Streamable HTTP",
+  "mcpEndpoint": "/mcp",
+  "assetCount": 4,
+  "activeAlarmCount": 3,
+  "timestampUtc": "2026-12-21T00:02:45.7072785+00:00"
+}
+
+=== 2. Diagnostics Agent A2A Card Verification ===
+{
+  "name": "scada_diagnostics_agent",
+  "description": "Specialist industrial SCADA/PLC diagnostics agent that queries the .NET SCADA MCP server for live telemetry, active alarms, PLC fault diagnostics, and safe alarm acknowledgement.",
+  "supportedInterfaces": [
+    {
+      "url": "http://localhost:8001",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "version": "0.0.1",
+  "capabilities": {
+    "streaming": true
+  },
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "text/plain"
+  ],
+  "skills": [
+    {
+      "id": "scada_diagnostics_agent",
+      "name": "model",
+      "description": "Specialist industrial SCADA/PLC diagnostics agent that queries the .NET SCADA MCP server for live telemetry, active alarms, PLC fault diagnostics, and safe alarm acknowledgement.",
+      "tags": [
+        "llm"
+      ]
+    },
+    {
+      "id": "scada_diagnostics_agent-acknowledge_alarm",
+      "name": "acknowledge_alarm",
+      "description": "Safely acknowledges an active SCADA alarm with an operator ID and diagnostic note without altering PLC actuator setpoints.",
+      "tags": [
+        "llm",
+        "tools"
+      ]
+    },
+    {
+      "id": "scada_diagnostics_agent-get_active_alarms",
+      "name": "get_active_alarms",
+      "description": "Returns active SCADA alarms, optionally filtered by severity (CRITICAL, HIGH, WARNING).",
+      "tags": [
+        "llm",
+        "tools"
+      ]
+    },
+    {
+      "id": "scada_diagnostics_agent-get_plc_diagnostics",
+      "name": "get_plc_diagnostics",
+      "description": "Retrieves PLC/RTU fault codes, scan cycle diagnostics, and engineering diagnostic notes for a specific SCADA asset.",
+      "tags": [
+        "llm",
+        "tools"
+      ]
+    },
+    {
+      "id": "scada_diagnostics_agent-get_telemetry",
+      "name": "get_telemetry",
+      "description": "Reads real-time SCADA register telemetry (temperature, pressure, vibration, flow rate, PLC scan time) for a specific asset ID such as PUMP-01 or COMPRESSOR-03.",
+      "tags": [
+        "llm",
+        "tools"
+      ]
+    },
+    {
+      "id": "scada_diagnostics_agent-list_assets",
+      "name": "list_assets",
+      "description": "Lists all monitored SCADA/PLC industrial assets with their current operational status, zone, and fieldbus protocol.",
+      "tags": [
+        "llm",
+        "tools"
+      ]
+    }
+  ]
+}
+
+=== 3. Coordinator Agent E2E Run via InMemoryRunner ===
+Timestamp UTC: 2026-12-21T00:02:45.747828+00:00
+GOOGLE_GENAI_USE_VERTEXAI=FALSE
+GOOGLE_CLOUD_PROJECT=project-05778878-b8ca-4804-b1f
+GOOGLE_CLOUD_LOCATION=us-central1
+GEMINI_MODEL=gemini-3.5-flash-lite
+SCADA_MCP_URL=http://localhost:5080/mcp
+DIAGNOSTICS_AGENT_URL=http://localhost:8001
+Prompt: Check active SCADA alarms and diagnose PUMP-01
+------------------------------------------------------------------------
+App "scada_coordinator_e2e" can transfer between agents but has no context_cache_config. Every transfer swaps the system instruction and the tool set, so the request prefix changes and the whole prompt is re-sent uncached after each transfer. Set context_cache_config on the app to give each agent its own cache.
+
+[Event #1 | author=scada_coordinator_agent | is_final=False]
+  -> function_call: transfer_to_agent({"agent_name": "scada_diagnostics_agent"})
+
+[Event #2 | author=scada_coordinator_agent | is_final=False]
+  <- function_response: transfer_to_agent -> {"result": null}
+  => transfer_to_agent: scada_diagnostics_agent
+
+[Event #3 | author=scada_diagnostics_agent | is_final=True]
+
+[Event #4 | author=scada_diagnostics_agent | is_final=False]
+  -> function_call: get_active_alarms({})
+
+[Event #5 | author=scada_diagnostics_agent | is_final=False]
+  <- function_response: get_active_alarms -> {"isError": false, "content": [{"type": "text", "text": "{\n  \"timestampUtc\": \"2026-12-21T00:02:49.2858067+00:00\",\n  \"count\": 3,\n  \"severityFilter\": \"ALL\",\n  \"alarms\": [\n    {\n      \"alarmId\": \"ALM-1089\",\n      \"assetId\": \"COMPRESSOR-03\",\n      \"severity\": \"CRITICAL\",\n      \"code\": \"PRESS_HIHI\",\n      \"message\": \"Discharge pressure above HI-HI alarm setpoint on COMPRESSOR-03\",\n      \"observedValue\": 18.7,\n      \"thresholdValue\": 18,\n      \"unit\": \"bar\",\n      \"triggeredAtUtc\": \"2026-12-20T23:28:04.5787423+00:00\",\n      \"acknowledged\": false,\n      \"acknowledgedBy\": null,\n      \"acknowledgementNote\": null,\n      \"acknowledgedAtUtc\": null\n    },\n    {\n      \"alarmId\": \"ALM-1042\",\n      \"assetId\": \"PUMP-01\",\n      \"severity\": \"HIGH\",\n      \"code\": \"VIB_HI\",\n      \"message\": \"High drive-end bearing vibration detected on PUMP-01\",\n      \"observedValue\": 9.4,\n      \"thresholdValue\": 7.1,\n      \"unit\": \"mm/s\",\n      \"triggeredAtUtc\": \"2026-12-20T23:16:04.5787423+00:00\",\n      \"acknowledged\": false,\n      \"acknowledgedBy\": null,\n      \"acknowledgementNote\": null,\n      \"acknowledgedAtUtc\": null\n    },\n    {\n      \"alarmId\": \"ALM-1015\",\n      \"assetId\": \"RTU-NORTH-01\",\n      \"severity\": \"WARNING\",\n      \"code\": \"POLL_LATENCY\",\n      \"message\": \"DNP3 scan cycle latency above 100 ms threshold on RTU-NORTH-01\",\n      \"observedValue\": 142,\n      \"thresholdValue\": 100,\n      \"unit\": \"ms\",\n      \"triggeredAtUtc\": \"2026-12-20T22:52:04.5787423+00:00\",\n      \"acknowledged\": false,\n      \"acknowledgedBy\": null,\n      \"acknowledgementNote\": null,\n      \"acknowledgedAtUtc\": null\n    }\n  ]\n}"}]}
+
+[Event #6 | author=scada_diagnostics_agent | is_final=False]
+  -> function_call: get_telemetry({"assetId": "PUMP-01"})
+
+[Event #7 | author=scada_diagnostics_agent | is_final=False]
+  <- function_response: get_telemetry -> {"isError": false, "content": [{"type": "text", "text": "{\n  \"timestampUtc\": \"2026-12-21T00:02:49.9187779+00:00\",\n  \"assetId\": \"PUMP-01\",\n  \"name\": \"Primary Cooling Water Pump #1\",\n  \"status\": \"WARNING\",\n  \"protocol\": \"Modbus-TCP\",\n  \"telemetry\": {\n    \"temperatureC\": 84.6,\n    \"pressureBar\": 6.2,\n    \"vibrationMmS\": 9.4,\n    \"flowRateM3H\": 215,\n    \"plcScanTimeMs\": 14\n  },\n  \"activeAlarms\": [\n    {\n      \"alarmId\": \"ALM-1042\",\n      \"assetId\": \"PUMP-01\",\n      \"severity\": \"HIGH\",\n      \"code\": \"VIB_HI\",\n      \"message\": \"High drive-end bearing vibration detected on PUMP-01\",\n      \"observedValue\": 9.4,\n      \"thresholdValue\": 7.1,\n      \"unit\": \"mm/s\",\n      \"triggeredAtUtc\": \"2026-12-20T23:16:04.5787423+00:00\",\n      \"acknowledged\": false,\n      \"acknowledgedBy\": null,\n      \"acknowledgementNote\": null,\n      \"acknowledgedAtUtc\": null\n    }\n  ]\n}"}]}
+
+[Event #8 | author=scada_diagnostics_agent | is_final=False]
+  -> function_call: get_plc_diagnostics({"assetId": "PUMP-01"})
+
+[Event #9 | author=scada_diagnostics_agent | is_final=False]
+  <- function_response: get_plc_diagnostics -> {"isError": false, "content": [{"type": "text", "text": "{\n  \"timestampUtc\": \"2026-12-21T00:02:50.5923359+00:00\",\n  \"assetId\": \"PUMP-01\",\n  \"name\": \"Primary Cooling Water Pump #1\",\n  \"zone\": \"Cooling-Bay-A\",\n  \"protocol\": \"Modbus-TCP\",\n  \"status\": \"WARNING\",\n  \"faultCode\": \"E-BRG-04\",\n  \"plcScanTimeMs\": 14,\n  \"diagnosticsNotes\": [\n    \"Drive-end bearing temperature elevated above 80 C warning threshold\",\n    \"RMS vibration exceeds ISO 10816 Zone C limit (7.1 mm/s)\",\n    \"Inspect shaft alignment and bearing lubrication before failure\"\n  ]\n}"}]}
+
+[Event #10 | author=scada_diagnostics_agent | is_final=True]
+### SCADA & PLC Diagnostic Findings: PUMP-01
+
+#### 1. Active Alarm & Asset Overview
+* **Asset ID:** `PUMP-01` (Primary Cooling Water Pump #1)
+* **Zone:** Cooling-Bay-A
+* **Protocol:** Modbus-TCP
+* **Asset Status:** `WARNING`
+* **Active Alarm ID:** `ALM-1042` (Severity: **HIGH**)
+* **Alarm Code:** `VIB_HI`
+* **Alarm Message:** High drive-end bearing vibration detected on PUMP-01
+
+#### 2. Observed vs. Threshold Telemetry
+* **Drive-End Vibration (`vibrationMmS`):** **9.4 mm/s** (Threshold: **7.1 mm/s** — *exceeds ISO 10816 Zone C limit*)
+* **Bearing Temperature (`temperatureC`):** **84.6 °C** (Warning threshold: > 80.0 °C)
+* **Discharge Pressure (`pressureBar`):** 6.2 bar
+* **Flow Rate (`flowRateM3H`):** 215 m³/h
+* **PLC Scan Time (`plcScanTimeMs`):** 14 ms (nominal)
+
+#### 3. PLC Fault Diagnostics
+* **Fault Code:** `E-BRG-04`
+* **Engineering Notes:** Drive-end bearing temperature elevated above 80 °C; RMS vibration exceeds ISO 10816 Zone C limit (7.1 mm/s); mechanical inspection of shaft alignment and bearing lubrication required.
+
+---
+
+### Prioritized Safe Maintenance Recommendations
+1. **Physical Inspection:** Schedule an immediate mechanical inspection of the drive-end bearing housing for abnormal wear, thermal breakdown, or insufficient lubrication.
+2. **Vibration Analysis:** Perform spectral vibration analysis to determine if bearing defect frequencies (BPFO/BPFI) or misalignment are present.
+3. **Operational Monitoring:** Monitor flow and discharge pressure closely; prepare standby pump (`PUMP-02` if available) for cutover if vibration trends continue to escalate toward critical levels (> 11.2 mm/s).
+4. **Alarm Acknowledgement:** Use `acknowledge_alarm` (Alarm ID: `ALM-1042`) *only* when authorized by the shift supervisor with proper operator ID and maintenance notes attached. Do not alter PLC setpoints automatically.
+
+---
+
+### Structured Maintenance Work Order
+
+* **Work Order ID:** WO-2026-PUMP01-042
+* **Asset ID:** PUMP-01 (Primary Cooling Water Pump #1)
+* **Zone:** Cooling-Bay-A
+* **Priority:** High / Urgent Diagnostic
+* **Alarm / Fault Code:** `ALM-1042` / `E-BRG-04`
+* **Scope of Work:** 
+  1. Inspect drive-end bearing temperature and vibration signatures.
+  2. Check bearing lubrication levels and grease condition.
+  3. Verify motor-pump shaft alignment and coupling integrity.
+* **Inspection Checklist:**
+  * [ ] Verify LOTO implementation prior to mechanical work.
+  * [ ] Measure physical bearing housing temperature with thermal imager.
+  * [ ] Inspect grease purge / grease line for contamination or caking.
+  * [ ] Check dial indicator / laser alignment across pump/motor coupling.
+  * [ ] Review SCADA trend logs post-maintenance.
+* **LOTO & Safety Precautions:**
+  * Apply Lockout/Tagout (LOTO) on primary 480V motor feeder breaker in electrical room MCC-A.
+  * Close upstream and downstream manual isolation valves to prevent backflow and thermal/pressure release.
+  * Wear appropriate PPE (safety glasses, steel-toed boots, thermal/impact gloves).
+
+[Event #11 | author=scada_diagnostics_agent | is_final=True]
+### SCADA & PLC Diagnostic Findings: PUMP-01
+
+#### 1. Active Alarm & Asset Overview
+* **Asset ID:** `PUMP-01` (Primary Cooling Water Pump #1)
+* **Zone:** Cooling-Bay-A
+* **Protocol:** Modbus-TCP
+* **Asset Status:** `WARNING`
+* **Active Alarm ID:** `ALM-1042` (Severity: **HIGH**)
+* **Alarm Code:** `VIB_HI`
+* **Alarm Message:** High drive-end bearing vibration detected on PUMP-01
+
+#### 2. Observed vs. Threshold Telemetry
+* **Drive-End Vibration (`vibrationMmS`):** **9.4 mm/s** (Threshold: **7.1 mm/s** — *exceeds ISO 10816 Zone C limit*)
+* **Bearing Temperature (`temperatureC`):** **84.6 °C** (Warning threshold: > 80.0 °C)
+* **Discharge Pressure (`pressureBar`):** 6.2 bar
+* **Flow Rate (`flowRateM3H`):** 215 m³/h
+* **PLC Scan Time (`plcScanTimeMs`):** 14 ms (nominal)
+
+#### 3. PLC Fault Diagnostics
+* **Fault Code:** `E-BRG-04`
+* **Engineering Notes:** Drive-end bearing temperature elevated above 80 °C; RMS vibration exceeds ISO 10816 Zone C limit (7.1 mm/s); mechanical inspection of shaft alignment and bearing lubrication required.
+
+---
+
+### Prioritized Safe Maintenance Recommendations
+1. **Physical Inspection:** Schedule an immediate mechanical inspection of the drive-end bearing housing for abnormal wear, thermal breakdown, or insufficient lubrication.
+2. **Vibration Analysis:** Perform spectral vibration analysis to determine if bearing defect frequencies (BPFO/BPFI) or misalignment are present.
+3. **Operational Monitoring:** Monitor flow and discharge pressure closely; prepare standby pump (`PUMP-02` if available) for cutover if vibration trends continue to escalate toward critical levels (> 11.2 mm/s).
+4. **Alarm Acknowledgement:** Use `acknowledge_alarm` (Alarm ID: `ALM-1042`) *only* when authorized by the shift supervisor with proper operator ID and maintenance notes attached. Do not alter PLC setpoints automatically.
+
+---
+
+### Structured Maintenance Work Order
+
+* **Work Order ID:** WO-2026-PUMP01-042
+* **Asset ID:** PUMP-01 (Primary Cooling Water Pump #1)
+* **Zone:** Cooling-Bay-A
+* **Priority:** High / Urgent Diagnostic
+* **Alarm / Fault Code:** `ALM-1042` / `E-BRG-04`
+* **Scope of Work:** 
+  1. Inspect drive-end bearing temperature and vibration signatures.
+  2. Check bearing lubrication levels and grease condition.
+  3. Verify motor-pump shaft alignment and coupling integrity.
+* **Inspection Checklist:**
+  * [ ] Verify LOTO implementation prior to mechanical work.
+  * [ ] Measure physical bearing housing temperature with thermal imager.
+  * [ ] Inspect grease purge / grease line for contamination or caking.
+  * [ ] Check dial indicator / laser alignment across pump/motor coupling.
+  * [ ] Review SCADA trend logs post-maintenance.
+* **LOTO & Safety Precautions:**
+  * Apply Lockout/Tagout (LOTO) on primary 480V motor feeder breaker in electrical room MCC-A.
+  * Close upstream and downstream manual isolation valves to prevent backflow and thermal/pressure release.
+  * Wear appropriate PPE (safety glasses, steel-toed boots, thermal/impact gloves).
+
+[Event #12 | author=scada_diagnostics_agent | is_final=True]
+
+========================================================================
+=== Final Coordinator Output ===
+========================================================================
+### SCADA & PLC Diagnostic Findings: PUMP-01
+
+#### 1. Active Alarm & Asset Overview
+* **Asset ID:** `PUMP-01` (Primary Cooling Water Pump #1)
+* **Zone:** Cooling-Bay-A
+* **Protocol:** Modbus-TCP
+* **Asset Status:** `WARNING`
+* **Active Alarm ID:** `ALM-1042` (Severity: **HIGH**)
+* **Alarm Code:** `VIB_HI`
+* **Alarm Message:** High drive-end bearing vibration detected on PUMP-01
+
+#### 2. Observed vs. Threshold Telemetry
+* **Drive-End Vibration (`vibrationMmS`):** **9.4 mm/s** (Threshold: **7.1 mm/s** — *exceeds ISO 10816 Zone C limit*)
+* **Bearing Temperature (`temperatureC`):** **84.6 °C** (Warning threshold: > 80.0 °C)
+* **Discharge Pressure (`pressureBar`):** 6.2 bar
+* **Flow Rate (`flowRateM3H`):** 215 m³/h
+* **PLC Scan Time (`plcScanTimeMs`):** 14 ms (nominal)
+
+#### 3. PLC Fault Diagnostics
+* **Fault Code:** `E-BRG-04`
+* **Engineering Notes:** Drive-end bearing temperature elevated above 80 °C; RMS vibration exceeds ISO 10816 Zone C limit (7.1 mm/s); mechanical inspection of shaft alignment and bearing lubrication required.
+
+---
+
+### Prioritized Safe Maintenance Recommendations
+1. **Physical Inspection:** Schedule an immediate mechanical inspection of the drive-end bearing housing for abnormal wear, thermal breakdown, or insufficient lubrication.
+2. **Vibration Analysis:** Perform spectral vibration analysis to determine if bearing defect frequencies (BPFO/BPFI) or misalignment are present.
+3. **Operational Monitoring:** Monitor flow and discharge pressure closely; prepare standby pump (`PUMP-02` if available) for cutover if vibration trends continue to escalate toward critical levels (> 11.2 mm/s).
+4. **Alarm Acknowledgement:** Use `acknowledge_alarm` (Alarm ID: `ALM-1042`) *only* when authorized by the shift supervisor with proper operator ID and maintenance notes attached. Do not alter PLC setpoints automatically.
+
+---
+
+### Structured Maintenance Work Order
+
+* **Work Order ID:** WO-2026-PUMP01-042
+* **Asset ID:** PUMP-01 (Primary Cooling Water Pump #1)
+* **Zone:** Cooling-Bay-A
+* **Priority:** High / Urgent Diagnostic
+* **Alarm / Fault Code:** `ALM-1042` / `E-BRG-04`
+* **Scope of Work:** 
+  1. Inspect drive-end bearing temperature and vibration signatures.
+  2. Check bearing lubrication levels and grease condition.
+  3. Verify motor-pump shaft alignment and coupling integrity.
+* **Inspection Checklist:**
+  * [ ] Verify LOTO implementation prior to mechanical work.
+  * [ ] Measure physical bearing housing temperature with thermal imager.
+  * [ ] Inspect grease purge / grease line for contamination or caking.
+  * [ ] Check dial indicator / laser alignment across pump/motor coupling.
+  * [ ] Review SCADA trend logs post-maintenance.
+* **LOTO & Safety Precautions:**
+  * Apply Lockout/Tagout (LOTO) on primary 480V motor feeder breaker in electrical room MCC-A.
+  * Close upstream and downstream manual isolation valves to prevent backflow and thermal/pressure release.
+  * Wear appropriate PPE (safety glasses, steel-toed boots, thermal/impact gloves).

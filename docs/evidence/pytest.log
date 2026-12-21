@@ -1,0 +1,19 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/db/venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/db/projects/gcp-a2a-mcp-scada
+plugins: langsmith-0.16.9, anyio-4.16.0
+collecting ... collected 4 items
+
+tests/test_scada_stack.py::test_scada_mcp_server_health PASSED           [ 25%]
+tests/test_scada_stack.py::test_scada_mcp_tools_discovery_and_invocation PASSED [ 50%]
+tests/test_scada_stack.py::test_diagnostics_agent_definition PASSED      [ 75%]
+tests/test_scada_stack.py::test_coordinator_agent_definition PASSED      [100%]
+
+=============================== warnings summary ===============================
+../../venv/lib/python3.12/site-packages/a2a/utils/telemetry.py:119
+  /home/db/venv/lib/python3.12/site-packages/a2a/utils/telemetry.py:119: DeprecationWarning: Legacy A2A tracing is deprecated and will be removed soon. Use a2a.plugins.otel.OpenTelemetryPlugin, or set OTEL_INSTRUMENTATION_A2A_SDK_ENABLED=false.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 4 passed, 1 warning in 4.12s =========================
