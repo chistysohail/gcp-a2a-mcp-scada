@@ -1,3 +1,4 @@
+<img width="1344" height="756" alt="gcp project 33" src="https://github.com/user-attachments/assets/3dfada5d-ae83-41c4-938b-23a10f67b582" />
 # GCP A2A + .NET 10 MCP Industrial SCADA Diagnostics Stack
 
 A multi-agent industrial SCADA & PLC diagnostics reference architecture combining **Google Agent Development Kit (ADK)**, the **Agent-to-Agent (A2A)** protocol, and a containerized **.NET 10 Model Context Protocol (MCP)** server over **Streamable HTTP**.
